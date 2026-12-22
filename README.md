@@ -73,8 +73,37 @@ districts add up to 20 more cases than the dashboard's own state total.
 - **Karnataka:** the district file found has 13,052 cases for 2024; the national figure is 32,886.
 - **EpiClim** (all India) lists outbreaks, not routine counts. Its best-covered district has dengue
   reports in 27 of 168 months.
-- **[IndiaDiseaseWatch](https://huggingface.co/datasets/judicialmind/IndiaDiseaseWatch)** describes
-  monthly HMIS counts for 730 districts, ending in March 2022. It was not evaluated.
+- **HMIS** (all India, monthly by district) covers the whole country, but is old and noisy. See below.
+
+### All-India trial
+
+The same comparison was run on malaria in 639 districts, using an
+[open HMIS dataset](https://doi.org/10.5281/zenodo.23525577) by Ali, Venkatesh and Ahmed
+(CC BY 4.0). Settings were tuned on April 2019 to March 2020 and scored on April 2020 to March 2021,
+the last year with complete reporting. That year includes the COVID-19 lockdowns.
+
+| | RMSE, baseline | RMSE, XGBoost | MAPE, baseline | MAPE, XGBoost |
+|---|---:|---:|---:|---:|
+| All districts | 239.2 | 187.0 | 432.2% | 128.4% |
+| Without Gwalior | 151.5 | 133.3 | 339.3% | 126.3% |
+
+XGBoost wins, but the app does not use this data:
+
+- **It is out of date.** Reporting in the file is complete only to March 2021.
+- **It has likely entry errors.** Gwalior goes from 81 cases to 11,221 and back to 3. That one
+  district accounts for much of the apparent RMSE gain.
+- **It does not match official totals.** It has 664,884 cases for 2018 and 370,833 for 2020; the
+  national programme reported 429,928 and 186,532.
+
+[IndiaDiseaseWatch](https://huggingface.co/datasets/judicialmind/IndiaDiseaseWatch) includes dengue
+and is also built from HMIS, up to March 2022. It needs an access request and allows only
+non-commercial use, so it was not tested.
+
+To rerun the trial (downloads 3 MB, takes about a minute):
+
+```bash
+python -m experiments.india_malaria
+```
 
 ## How it works
 
@@ -105,4 +134,5 @@ districts add up to 20 more cases than the dashboard's own state total.
 | `episense/data.py` | Loads and checks the monthly data |
 | `episense/model.py` | Features, baselines, XGBoost and walk-forward testing |
 | `episense/tune.py`, `episense/backtest.py` | Choose settings; score the models |
+| `experiments/india_malaria.py` | All-India malaria trial, not used by the app |
 | `data/` | Source data and its [origin](data/README.md) |
