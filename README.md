@@ -3,6 +3,8 @@
 EpiSense forecasts next month's dengue cases in each of Kerala's 14 districts, in India. It
 compares XGBoost with a simple baseline, "next month equals last month".
 
+**[Open the live app](https://sunildhakad01-episense-app-q7mhup.streamlit.app/)**
+
 ![EpiSense showing the Thiruvananthapuram forecast](docs/screenshot.png)
 
 ## Results
