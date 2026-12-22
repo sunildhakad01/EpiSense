@@ -7,9 +7,8 @@ from .data import load_monthly
 from .metrics import MODELS, score, score_models
 from .model import make_features, walk_forward
 
-# Set before any model was scored: the district file agrees with the official national
-# totals in this window, but not in 2021-2023 (see README, "Data quality").
-FIRST, LAST = "2024-01", "2026-08"
+# Set before any model was scored. Tuning uses 2021-2023, so this window stays unseen.
+FIRST, LAST = "2024-01", "2025-12"
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 
 
@@ -35,8 +34,6 @@ def main():
 
     show = overall.rename(index=MODELS).round(1)
     print(f"All districts, {FIRST} to {LAST}\n{show.to_string()}\n")
-    print("Without months that contain an estimated week")
-    print(score_models(pred[~pred.estimated]).rename(index=MODELS).round(1).to_string(), "\n")
     print("By year")
     for year, g in pred.groupby(pred.month.dt.year):
         print(year, score_models(g)[["RMSE", "MAPE"]].round(1).to_dict("index"))

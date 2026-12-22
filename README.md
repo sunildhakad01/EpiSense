@@ -1,29 +1,28 @@
 # EpiSense
 
-EpiSense forecasts next month's dengue cases in each of Sri Lanka's 26 health districts. It
+EpiSense forecasts next month's dengue cases in each of Kerala's 14 districts, in India. It
 compares XGBoost with a simple baseline, "next month equals last month".
 
-![EpiSense showing the Colombo forecast](docs/screenshot.png)
+![EpiSense showing the Thiruvananthapuram forecast](docs/screenshot.png)
 
 ## Results
 
-Each month from January 2024 to August 2026 was forecast using only earlier months. That gives
-832 forecasts: 26 districts over 32 months.
+Each month from January 2024 to December 2025 was forecast using only earlier months. That gives
+336 forecasts: 14 districts over 24 months.
 
 | Model | RMSE (cases) | MAPE | MAE (cases) |
 |---|---:|---:|---:|
-| Last month (baseline) | 298.6 | 59.6% | 106.9 |
-| Last month, adjusted for 4- or 5-week months | 351.5 | 58.6% | 111.2 |
-| Same month last year | 401.9 | 98.7% | 159.2 |
-| **XGBoost** | **275.4** | **49.8%** | **90.5** |
+| Last month (baseline) | 74.5 | 59.5% | 42.7 |
+| Same month last year | 118.9 | 137.6% | 72.4 |
+| **XGBoost** | **56.9** | **45.7%** | **32.5** |
 
-- XGBoost has 8% lower RMSE than the baseline, and its MAPE is 10 percentage points lower.
-- It has lower RMSE in 21 of 26 districts and lower MAPE in 23.
-- **It does not predict outbreaks.** Cases doubled in June 2026 and peaked in July. Both models
-  missed the rise and the fall. June to August 2026 dominates the RMSE: without those three
-  months it is 104.1 for XGBoost and 141.5 for the baseline.
-- MAPE leaves out the one district-month with zero cases, where it is undefined. It is
-  also unstable in small districts: in Kilinochchi it is above 200% for both models.
+- XGBoost has 24% lower RMSE than the baseline, and its MAPE is 14 percentage points lower.
+- It has lower RMSE in 10 of 14 districts and lower MAPE in all 14.
+- **The RMSE gain comes from 2024.** In 2025 the baseline had slightly lower RMSE (50.3 against
+  53.3), because XGBoost forecast 2,832 cases for July and 1,785 were confirmed. XGBoost still had
+  the lower MAPE in 2025 (51.6% against 63.9%).
+- MAPE leaves out the two district-months with zero cases, where it is undefined. It is also
+  high in small districts, where being off by a few cases is a large percentage.
 
 Scores for each district are in [`results/metrics_by_district.csv`](results/metrics_by_district.csv).
 
@@ -46,52 +45,64 @@ python -m episense.backtest
 pip install -r requirements-dev.txt && pytest
 ```
 
-## Why Sri Lanka and not India
+## Data
 
-The public Indian data checked for this project cannot support monthly forecasts by district:
+Confirmed dengue cases by district and month, January 2016 to December 2025, from the Kerala
+Health Department's public dashboard. See [`data/README.md`](data/README.md) for the exact origin.
 
-- **EpiClim** (India's IDSP outbreak reports, 2009 to 2022) lists outbreaks, not routine counts.
-  Its best-covered district has dengue reports in 27 of 168 months, and a missing month means
-  "no outbreak reported", not zero cases.
-- **OpenDengue** has India by state and year, but not by district and month.
+Yearly totals were checked against the national programme's (NCVBDC) figures for Kerala, as
+compiled by [OpenDengue](https://github.com/OpenDengue/master-repo):
 
-Sri Lanka publishes counts for every district every week, and has a similar monsoon-driven
-dengue season. To use another country, produce the same weekly table in `episense/data.py`.
+| Year | EpiSense | NCVBDC |
+|---|---:|---:|
+| 2016 | 7,238 | 7,439 |
+| 2017 | 21,993 | 19,994 |
+| 2018 | 4,090 | 4,083 |
+| 2019 | 4,651 | 4,652 |
+| 2020 | 2,723 | 4,399 |
+| 2021 | 3,251 | 3,251 |
+| 2022 | 4,468 | 4,432 |
+| 2023 | 16,766 | 17,426 |
+| 2024 | 20,674 | 20,674 |
+
+The large gap in 2020 is unexplained. That year is used for training, not for scoring. In May 2016 the
+districts add up to 20 more cases than the dashboard's own state total.
+
+**Why only Kerala?** Other Indian sources were checked:
+
+- **Karnataka:** the district file found has 13,052 cases for 2024; the national figure is 32,886.
+- **EpiClim** (all India) lists outbreaks, not routine counts. Its best-covered district has dengue
+  reports in 27 of 168 months.
+- **[IndiaDiseaseWatch](https://huggingface.co/datasets/judicialmind/IndiaDiseaseWatch)** describes
+  monthly HMIS counts for 730 districts, ending in March 2022. It was not evaluated.
 
 ## How it works
 
-1. **Monthly totals.** Each reporting week counts toward the month it ends in, so months have 4
-   or 5 weeks. Splitting weeks across months would leak a few days of the future into the features.
-2. **Features.** Recent case levels and changes, 3- and 12-month averages, the usual change at
-   this time of year in past years, the national level and trend, the calendar month and the
+1. **Features.** Recent case levels and changes, 3- and 12-month averages, the usual change at
+   this time of year in past years, the state level and trend, the calendar month and the
    district. There is no weather data.
-3. **Model.** One XGBoost model for all districts. It predicts the change in log weekly cases,
-   so a prediction of zero is the week-adjusted baseline.
-4. **Tuning.** Settings were chosen on 2018 to 2020 only
-   ([`results/tuning.csv`](results/tuning.csv)). The 2024 to 2026 window was used only for scoring.
-5. **Likely range.** The app shows the range that held the middle 80% of a district's past
-   forecast misses. It rests on 32 months per district, so treat it as a rough guide.
+2. **Model.** One XGBoost model for all districts. It predicts the change in log cases, so a
+   prediction of zero is the baseline.
+3. **Tuning.** Settings were chosen on 2021 to 2023 only
+   ([`results/tuning.csv`](results/tuning.csv)). The 2024 to 2025 window was used only for scoring.
+4. **Likely range.** The app shows the range that held the middle 80% of a district's past
+   forecast misses. It rests on 24 months per district, so treat it as a rough guide.
 
-## Data quality
+## Limits
 
-- **Under-counting in 2021 to 2023.** The weekly bulletins total 31,674 cases for 2022; the
-  official monthly figures in OpenDengue total 76,689. The two agree within about 7% in 2017 to
-  2020 and in 2024 to 2026, which is why testing starts in 2024. The low years are still in the
-  training data.
-- **Five broken weeks.** Four repeat the previous week exactly in every district, and one falls
-  to a tenth of its neighbours. They are replaced with the mean of the other weeks in that month,
-  as is one missing week in Puttalam. This affects 53 of the 832 test rows; without them the RMSE
-  is 268.2 for XGBoost and 295.8 for the baseline.
-- Bulletins can be revised or arrive late, and the backtest uses the figures as later published.
-
-This is a demonstration, not a tool for public health decisions.
+- The data ends in December 2025, so the app's forecast is for January 2026.
+- Only confirmed cases are counted. Suspected cases are several times higher, and changes in
+  testing look like changes in dengue.
+- The backtest uses figures as they stood in November 2026. Figures available at the time may
+  have been lower.
+- This is a demonstration, not a tool for public health decisions.
 
 ## Files
 
 | Path | What it does |
 |---|---|
 | `app.py` | Streamlit app |
-| `episense/data.py` | Loads and cleans the weekly data, builds monthly totals |
+| `episense/data.py` | Loads and checks the monthly data |
 | `episense/model.py` | Features, baselines, XGBoost and walk-forward testing |
 | `episense/tune.py`, `episense/backtest.py` | Choose settings; score the models |
-| `data/` | Source data and its [licence and origin](data/README.md) |
+| `data/` | Source data and its [origin](data/README.md) |

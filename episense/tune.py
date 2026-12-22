@@ -1,4 +1,4 @@
-"""Pick XGBoost settings on 2018-2020. The 2024-2026 test window is never read here."""
+"""Pick XGBoost settings on 2021-2023. The 2024-2025 test window is never read here."""
 from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 from pathlib import Path
@@ -9,7 +9,7 @@ from .data import load_monthly
 from .metrics import score
 from .model import make_features, walk_forward
 
-FIRST, LAST = "2018-01", "2020-12"
+FIRST, LAST = "2021-01", "2023-12"
 
 
 def main():
@@ -28,7 +28,7 @@ def main():
             "score": (ours["RMSE"] / base["RMSE"] + ours["MAPE"] / base["MAPE"]) / 2,
         }
 
-    grid = list(product([1, 2, 3, 4], [0.03], [5, 20], [50, 100, 200]))
+    grid = list(product([1, 2, 3, 4], [0.03], [5, 20], [25, 50, 100, 200]))
     with ThreadPoolExecutor(4) as pool:
         table = pd.DataFrame(pool.map(run, grid)).sort_values("score", ignore_index=True)
     out = Path(__file__).resolve().parent.parent / "results" / "tuning.csv"

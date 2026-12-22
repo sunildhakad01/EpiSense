@@ -4,7 +4,6 @@ import pandas as pd
 
 MODELS = {
     "last_month": "Last month (baseline)",
-    "last_month_adjusted": "Last month, adjusted for 4- or 5-week months",
     "last_year": "Same month last year",
     "xgboost": "XGBoost",
 }

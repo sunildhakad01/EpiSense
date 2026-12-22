@@ -1,4 +1,4 @@
-"""EpiSense: one-month-ahead dengue forecasts for Sri Lanka's 26 health districts."""
+"""EpiSense: one-month-ahead dengue forecasts for Kerala's 14 districts."""
 from pathlib import Path
 
 import numpy as np
@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from episense.data import load_monthly, load_weekly, weeks_in_month
+from episense.data import load_monthly
 from episense.metrics import MODELS, score_models
 from episense.model import fit, make_features, predict_cases
 
@@ -24,15 +24,14 @@ SURFACE = "#191919" if DARK else "#ffffff"
 @st.cache_data
 def next_month_forecast() -> tuple[pd.DataFrame, pd.DataFrame, pd.Period]:
     """Train on every complete month and forecast the one after."""
-    weekly, panel = load_weekly(), load_monthly()
+    panel = load_monthly()
     features = make_features(panel)
     target = panel["month"].max() + 1
     rows = features[features["target_month"] == target]
-    weeks = weeks_in_month(weekly, target)
     forecast = pd.DataFrame({
         "district": rows["district"].to_numpy(),
         "last_month": rows["cases_now"].to_numpy(),
-        "xgboost": predict_cases(fit(features), rows, weeks),
+        "xgboost": predict_cases(fit(features), rows),
     })
     return panel, forecast, target
 
@@ -68,12 +67,12 @@ target_name = target.strftime("%B %Y")
 
 st.title("EpiSense")
 st.write(
-    f"Dengue cases next month in each of Sri Lanka's 26 health districts. "
+    f"Dengue cases next month in each of Kerala's 14 districts, India. "
     f"Data runs to {panel['month'].max().strftime('%B %Y')}, so the forecast is for {target_name}."
 )
 
 names = sorted(panel["district"].unique())
-district = st.selectbox("District", names, index=names.index("Colombo"))
+district = st.selectbox("District", names, index=names.index("Thiruvananthapuram"))
 history = panel[panel["district"] == district]
 tested = backtest[backtest["district"] == district]
 now = forecast.set_index("district").loc[district]
@@ -90,10 +89,10 @@ c.metric("Baseline: same as last month", f"{now['last_month']:,.0f}")
 
 st.subheader(f"Monthly cases in {district}")
 years = st.segmented_control(
-    "Show", ["3 years", "10 years", "All"], default="3 years", label_visibility="collapsed"
+    "Show", ["3 years", "5 years", "All"], default="3 years", label_visibility="collapsed"
 )
-window = {"3 years": 36, "10 years": 120}.get(years, len(history))
-fig = go.Figure(line("Reported cases", history.tail(window), "cases", INK))
+window = {"3 years": 36, "5 years": 60}.get(years, len(history))
+fig = go.Figure(line("Confirmed cases", history.tail(window), "cases", INK))
 fig.add_scatter(
     x=[target.to_timestamp()], y=[now["xgboost"]], name="XGBoost forecast", mode="markers",
     marker=dict(color=BLUE, size=11, line=dict(color=SURFACE, width=2)),
@@ -126,7 +125,7 @@ st.dataframe(
 )
 
 fig = go.Figure([
-    line("Reported cases", tested, "actual", INK, 2.5),
+    line("Confirmed cases", tested, "actual", INK, 2.5),
     line("XGBoost", tested, "xgboost", BLUE),
     line("Baseline: same as last month", tested, "last_month", ORANGE, dash="dot"),
 ])
@@ -151,16 +150,17 @@ with st.expander("Forecasts and scores for every district"):
 
 with st.expander("Limits of this forecast"):
     st.markdown(
-        "- **It does not see outbreaks coming.** In June 2026 cases doubled in a month, and "
-        "XGBoost missed it by even more than the baseline did.\n"
-        "- **Weekly bulletins under-count in 2021 to 2023** compared with later official "
-        "totals, so those years look quieter than they were.\n"
+        "- **It can miss the size of the monsoon peak.** It was too low in July 2024 and May "
+        "2025, and too high in July 2025. In 2025 alone, the baseline had the lower RMSE.\n"
+        "- **Only lab-confirmed cases are counted.** Suspected cases are several times higher, "
+        "and changes in testing look like changes in dengue.\n"
         "- **MAPE is unstable in small districts**, where being off by ten cases can be a "
         "100% error. Use RMSE or MAE there.\n"
         "- This is a demonstration, not a tool for public health decisions."
     )
 
 st.caption(
-    "Data: Weekly Epidemiological Reports, Epidemiology Unit, Ministry of Health, Sri Lanka, "
-    "via the [denguedatahub](https://github.com/thiyangt/denguedatahub) package."
+    "Data: confirmed dengue cases from the "
+    "[Kerala Health Department dashboard](https://health.kerala.gov.in/static_disease_prevalence), "
+    "via [CareGrid Sentinel](https://github.com/nikhilasds25-bit/caregrid-sentinel-kerala-disease-surveillance)."
 )
